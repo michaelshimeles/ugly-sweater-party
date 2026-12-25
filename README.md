@@ -1,30 +1,112 @@
-# Ugly Sweater Party
+<p align="center"><img src="docs/images/social.jpg" alt="Ugly Sweater Party. Eleven Christmas games. One TV. Everyone's phone." width="820"></p>
 
-Eleven Christmas games for 2 to 24 people: Reindeer Race, Snowball Fight, Present Slice, Snowball Flick, Quick Draw, Tug of War, Elf Impostor, Wordle Race, Reverse Charades, Sketch-Off and Christmas Bible Trivia. One computer shows the big screen, and everyone plays on their phone.
+<p align="center">Christmas party games for 2 to 24 people.<br>The TV is the board, and everyone's phone is the controller.</p>
 
-## Start
+<p align="center">
+  <a href="#the-games">The games</a> |
+  <a href="#start-a-party">Start a party</a> |
+  <a href="#put-it-online">Put it online</a> |
+  <a href="#make-it-yours">Make it yours</a>
+</p>
 
-Double-click `Start Party.command`, or run `npm start`. The big screen opens in your browser. After about 15 seconds the QR code appears.
+<p align="center"><img src="docs/images/play.webp" alt="Four games being played on a TV and phones: a reindeer race, a snowball fight, slicing presents and flicking snowballs" width="800"></p>
 
-The game runs on this computer, so plug it in and leave the lid open. Closing the lid puts it to sleep and pauses the party. Close the window (or press Ctrl+C) to stop. The link changes each time you start, and scores reset.
+Open the big screen on a TV or laptop. People scan the code, type a name, and they are in. The phones install nothing, because everything runs in the browser.
 
-## If phones cannot load the page
+Whoever you pick as admin starts the games from their own phone, and plays too. Points add up all night, until somebody wins Christmas.
 
-On the big screen, click "Not loading? Use the Wi-Fi code". Phones then need to be on the same Wi-Fi as the computer.
+## The games
 
-## Online version
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/race.jpg" alt="Reindeer Race on the TV, with a phone that says Santa saw that"><br><b>Reindeer Race</b> (2 or more)<br>Tap left, right, left, right. Freeze when Santa looks up, or you slide back.</td>
+<td width="50%" valign="top"><img src="docs/images/snow.jpg" alt="Snowball Fight arena on the TV, with a phone as the controller"><br><b>Snowball Fight</b> (2 or more)<br>Drag to run and hold to throw, both at once. Three hits and you are out, and the storm keeps closing in.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/slice.jpg" alt="Present Slice scores on the TV, with presents being cut on a phone"><br><b>Present Slice</b> (2 or more)<br>Everyone gets the same presents at the same moment. Swipe through them and leave the coal alone.</td>
+<td width="50%" valign="top"><img src="docs/images/flick.jpg" alt="Snowball Flick hills on the TV, with a snowball leaving a phone"><br><b>Snowball Flick</b> (2 or more)<br>Flick a snowball off your phone and it lands on the TV. Do not hit Santa.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/duel.jpg" alt="Quick Draw with Santa on the TV and on a phone"><br><b>Quick Draw</b> (2 or more)<br>A knockout tournament. Tap the moment Santa appears, and not at the decoys.</td>
+<td width="50%" valign="top"><img src="docs/images/tug.jpg" alt="Tug of War rope on the TV, with a phone that says Perfect"><br><b>Tug of War</b> (4 or more)<br>Two teams, one rope. Pull on the beat. Mashing slows your team down.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/impostor.jpg" alt="Elf Impostor clue order on the TV, with a phone that says You are the impostor"><br><b>Elf Impostor</b> (3 or more)<br>Everyone knows the secret word except one person, who has to bluff.</td>
+<td width="50%" valign="top"><img src="docs/images/wordle.jpg" alt="Wordle Race boards on the TV, with guesses on a phone"><br><b>Wordle Race</b> (2 or more)<br>Same word, own board, no clock. The first to solve it gets the most points.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/charades.jpg" alt="Reverse Charades on the TV, with a phone that says Santa stuck in a chimney"><br><b>Reverse Charades</b> (3 or more)<br>One person guesses. Everyone else acts out the word on their phone, together.</td>
+<td width="50%" valign="top"><img src="docs/images/sketch.jpg" alt="Six drawings of a penguin DJ on the TV, with one being drawn on a phone"><br><b>Sketch-Off</b> (3 or more)<br>Everyone draws the same prompt. The drawings go up with no names, and you vote.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/trivia.jpg" alt="Christmas Bible Trivia progress on the TV, with a question on a phone"><br><b>Christmas Bible Trivia</b> (2 or more)<br>Ten questions at your own pace. How many wise men were there? It does not say.</td>
+<td width="50%" valign="top"><img src="docs/images/lobby.jpg" alt="The lobby with a QR code on the TV, and the list of games on the admin's phone"><br><b>The lobby</b><br>Scan the code to join. The scores and the next game live here.</td>
+</tr>
+</table>
 
-It also runs on Railway, so no computer has to stay on. Phones use the plain address, and the big screen uses `/host?key=...` with the `HOST_KEY` variable from the Railway project. Run `npm run deploy` in this folder to publish changes. It waits for the lobby, then carries players, scores and the admin over. Plain `railway up` works too, but brings back whatever party was saved last (up to 12 hours old).
+The names in these pictures are made up. The screens are from real games, played by a script.
 
-Pick the admin from the menu on the big screen. They keep the job until you change it there. Keep it at one replica, because the party lives in that server's memory.
+## Start a party
 
-## Change the questions
+You need [Node](https://nodejs.org) 22 or newer.
 
-Edit `content.js`, then restart. It holds the secret words, Wordle answers, charades, drawing prompts and Bible trivia.
+```sh
+git clone https://github.com/michaelshimeles/ugly-sweater-party.git
+cd ugly-sweater-party
+npm ci
+npm start
+```
+
+On a Mac the big screen opens by itself, and next time you can double-click `Start Party.command` instead. On Windows or Linux, open http://localhost:4477/host.
+
+Phones join through a temporary public link, so they do not need your Wi-Fi. That link comes from `cloudflared` (`brew install cloudflared` on a Mac), and its QR code takes about 15 seconds to appear. Without `cloudflared`, phones have to be on the same Wi-Fi as the computer.
+
+- The game runs on this computer, so plug it in and leave the lid open. Closing the lid pauses the party.
+- Press Ctrl+C or close the window to stop. The link changes each time you start, and scores reset.
+- If phones cannot load the page, click "Not loading? Use the Wi-Fi code" on the big screen.
+
+## Put it online
+
+Host it and no computer has to stay on. Any host that runs Node and allows WebSockets will do. The start command is `npm start`.
+
+| Variable | What it does |
+|---|---|
+| `PUBLIC_URL` | The address phones use, such as `https://party.example.com`. Railway fills this in for you. |
+| `HOST_KEY` | The password for the big screen. Without it, the server makes a new one each time it starts and prints it in the log. |
+| `PORT` | The port to listen on. The default is 4477. |
+
+Phones use the plain address. The big screen uses the same address plus `/host?key=` and your `HOST_KEY`.
+
+Each server holds one party with 24 seats, and anyone who has the address can join. Share it with your guests, not with the internet. Keep it at one replica, because the party lives in that server's memory.
+
+On Railway, name the service `party`, set `HOST_KEY`, link this folder to the project, and publish with `npm run deploy`. It waits for the lobby so it does not interrupt a game, then carries the players, scores and admin over. If a game is still going after 90 seconds, it publishes nothing. Plain `railway up` works too, but brings back whatever party was saved last, up to 12 hours old.
+
+## Make it yours
+
+Edit [`content.js`](content.js) and restart. It holds the secret words, Wordle answers, charades, drawing prompts and trivia questions.
+
+## How it works
+
+The server is plain Node with one WebSocket library, and there is no build step. The screens use Preact. The art is drawn as knit stitches on a canvas and the sounds are synthesised, so the game loads no image or audio files.
+
+| File | What is in it |
+|---|---|
+| `server.js` | Pages, sockets, QR codes and the public link |
+| `game.js` | The party itself: players, scores, admin, and the slower games |
+| `snow.js`, `duel.js`, `tug.js`, `slice.js`, `flick.js` | One fast game each |
+| `public/host.js` | The big screen |
+| `public/play.js` | The phones |
+| `public/flight.js` | Motion and scoring that the server and both screens share |
 
 ## Checks
 
-- `npm test` checks the rules and scoring.
-- `npm run e2e` plays every game in real browsers and saves screenshots to `.artifacts/`. It needs Google Chrome.
+```sh
+npm test        # rules and scoring
+npm run e2e     # plays every game in real browsers, and needs Google Chrome
+```
 
-`words5.txt` is the list of guesses Wordle Race accepts. It comes from the MIT-licensed `an-array-of-english-words` package.
+The browser checks save screenshots to `.artifacts/`. To run only some of them, name them: `sh test/all.sh "e2e flick" "crowd flick"`.
+
+## Credits
+
+`words5.txt` is the list of guesses Wordle Race accepts. It comes from the MIT-licensed `an-array-of-english-words` package. The fonts are Bowlby One and Familjen Grotesk, both under the SIL Open Font License. The tune is Jingle Bells, from 1857.
