@@ -1,4 +1,4 @@
-// The server as it runs online: everything from outside is untrusted, and the big screen needs its key.
+// The server as it runs online: everything from outside is untrusted, and host/admin screens need the key.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -14,11 +14,14 @@ before(async () => {
 after(() => server.kill());
 
 const open = async (query = '') => { const ws = new WebSocket(`ws://localhost:${PORT}/ws${query}`); ws.on('error', () => {}); await new Promise((r) => ws.once('open', r)); return ws; };
-const next = (ws) => new Promise((r) => ws.once('message', (d) => r(JSON.parse(d))));
+const next = (ws, pred = () => true) => new Promise((r) => {
+  const onMsg = (d) => { const m = JSON.parse(d); if (pred(m)) { ws.off('message', onMsg); r(m); } };
+  ws.on('message', onMsg);
+});
 const raw = (text) => new Promise((r) => { const s = connect(PORT, 'localhost', () => s.write(text)); let out = ''; s.on('data', (d) => { out += d; }); s.on('close', () => r(out)); s.on('error', () => r(out)); });
 
-test('the big screen needs its key, even from the same machine', async () => {
-  for (const query of ['?role=host', '?role=host&key=wrong', '?role=host&key=']) {
+test('the big screen and admin site need their key, even from the same machine', async () => {
+  for (const query of ['?role=host', '?role=host&key=wrong', '?role=host&key=', '?role=admin', '?role=admin&key=wrong', '?role=admin&key=']) {
     const ws = await open(query);
     let messages = 0;
     ws.on('message', () => messages++);
@@ -27,10 +30,11 @@ test('the big screen needs its key, even from the same machine', async () => {
   }
 });
 
-test('the QR code uses the permanent address, with no home network link', async () => {
+test('the QR code uses the permanent room play address, with no home network link', async () => {
   const ws = new WebSocket(`ws://localhost:${PORT}/ws?role=host&key=sesame`);
-  const { view } = await next(ws);
-  assert.equal(view.links.online.url, 'https://party.example');
+  const { view } = await next(ws, (m) => m.t === 'view');
+  assert.match(view.room.code, /^[A-Z0-9]{4}$/);
+  assert.equal(view.links.online.url, `https://party.example/play/${view.room.code}`);
   assert.equal(view.links.wifi, null);
   ws.close();
 });
@@ -38,11 +42,14 @@ test('the QR code uses the permanent address, with no home network link', async 
 test('junk requests and messages do not take the party down', async () => {
   assert.match(await raw('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'), /^HTTP\/1\.1 400/);
   await raw('nonsense\r\n\r\n');
-  for (const path of ['/../server.js', '/%2e%2e/server.js', '/.env', '/node_modules/ws/package.json', '/%']) assert.match(await raw(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`), /^HTTP\/1\.1 404/, path);
+  for (const path of ['/../server.js', '/%2e%2e/server.js', '/.env', '/node_modules/ws/package.json', '/%', '/play/../server.js', '/host/../server.js']) assert.match(await raw(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`), /^HTTP\/1\.1 404/, path);
+  assert.equal((await fetch(`http://localhost:${PORT}/admin`)).status, 200);
+  assert.equal((await fetch(`http://localhost:${PORT}/play/ABCD`)).status, 200);
+  assert.equal((await fetch(`http://localhost:${PORT}/host/ABCD`)).status, 200);
   const ws = await open();
-  for (const junk of ['{', 'null', '[]', '7', '{"t":"join","name":{"toString":1,"valueOf":1}}', '{"t":"hello","token":{}}', '{"t":"control","do":"start","game":"race"}']) ws.send(junk);
+  for (const junk of ['{', 'null', '[]', '7', '{"t":"join","name":{"toString":1,"valueOf":1}}', '{"t":"hello","token":{}}', '{"t":"control","do":"start","game":"race"}', '{"t":"create_room","name":"Hack"}', '{"t":"close_room","code":"ABCD"}']) ws.send(junk);
   ws.send(JSON.stringify({ t: 'join', name: 'Still here' }));
-  await new Promise((r) => ws.on('message', (d) => JSON.parse(d).t === 'welcome' && r()));
+  await next(ws, (m) => m.t === 'welcome');
   assert.equal((await fetch(`http://localhost:${PORT}/`)).status, 200);
   ws.close();
 });
@@ -50,20 +57,104 @@ test('junk requests and messages do not take the party down', async () => {
 test('after an update, a phone is signed back in by itself with its score', async () => {
   const ws = await open();
   ws.send(JSON.stringify({ t: 'hello', token: 'bee-token' }));
-  const view = await new Promise((r) => ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'view') r(m.view); }));
+  const { view } = await next(ws, (m) => m.t === 'view');
   assert.deepEqual([view.me.name, view.me.score, view.me.captain], ['Bee', 75, true]);
   ws.close();
 });
 
-test('phones cannot appoint themselves admin or read the save', async () => {
+test('phones cannot appoint themselves admin, read saves, or manage rooms', async () => {
   const ws = await open();
   const got = [];
   ws.on('message', (d) => got.push(JSON.parse(d)));
   ws.send(JSON.stringify({ t: 'join', name: 'Sneaky' }));
   ws.send(JSON.stringify({ t: 'admin', name: 'Sneaky' }));
   ws.send(JSON.stringify({ t: 'snapshot' }));
+  ws.send(JSON.stringify({ t: 'snapshot_all' }));
+  ws.send(JSON.stringify({ t: 'create_room', name: 'Rogue' }));
   await new Promise((r) => setTimeout(r, 300));
-  assert.ok(got.some((m) => m.t === 'view') && !got.some((m) => m.t === 'snapshot'));
+  assert.ok(got.some((m) => m.t === 'view'));
+  assert.ok(!got.some((m) => ['snapshot', 'snapshot_all', 'created', 'rooms'].includes(m.t)));
   assert.equal(got.filter((m) => m.t === 'view').at(-1).view.me.captain, false);
   ws.close();
+});
+
+test('admin can create a new room while keeping the previous room active and isolated', async () => {
+  const admin = new WebSocket(`ws://localhost:${PORT}/ws?role=admin&key=sesame`);
+  const initial = await next(admin, (m) => m.t === 'rooms');
+  assert.equal(initial.rooms.length, 1);
+  const firstCode = initial.rooms[0].code;
+
+  // Create a second room from the admin host site
+  admin.send(JSON.stringify({ t: 'create_room', name: 'Round Two' }));
+  const created = await next(admin, (m) => m.t === 'created');
+  const secondCode = created.room.code;
+  assert.notEqual(secondCode, firstCode);
+  assert.equal(created.room.name, 'Round Two');
+
+  // Verify the previous room is still active and has its players
+  const host1 = new WebSocket(`ws://localhost:${PORT}/ws?role=host&room=${firstCode}&key=sesame`);
+  const v1 = (await next(host1, (m) => m.t === 'view')).view;
+  assert.equal(v1.room.code, firstCode);
+  assert.equal(v1.roomCount, 2);
+  assert.ok(v1.players.some((p) => p.name === 'Bee' && p.score === 75));
+
+  // Verify the new room is fresh and separate
+  const host2 = new WebSocket(`ws://localhost:${PORT}/ws?role=host&room=${secondCode}&key=sesame`);
+  const v2 = (await next(host2, (m) => m.t === 'view')).view;
+  assert.equal(v2.room.code, secondCode);
+  assert.equal(v2.players.length, 0);
+  assert.equal(v2.links.online.url, `https://party.example/play/${secondCode}`);
+
+  // When multiple rooms exist, joining without a room code asks for one
+  const bare = await open();
+  bare.send(JSON.stringify({ t: 'join', name: 'Lost Guest' }));
+  const err = await next(bare, (m) => m.t === 'error');
+  assert.match(err.message, /room code/i);
+
+  // Joining with the new room's code puts players in room 2 only
+  const p2a = await open(`?room=${secondCode}`);
+  const p2b = await open();
+  p2a.send(JSON.stringify({ t: 'join', name: 'Nora' }));
+  await next(p2a, (m) => m.t === 'welcome');
+  p2b.send(JSON.stringify({ t: 'join', name: 'Owen', room: secondCode.toLowerCase() }));
+  const w2b = await next(p2b, (m) => m.t === 'welcome');
+  assert.equal(w2b.room, secondCode);
+
+  // Starting a game in room 2 leaves room 1 untouched in the lobby
+  host2.send(JSON.stringify({ t: 'control', do: 'start', game: 'race', sceneId: v2.sceneId }));
+  const v2After = (await next(host2, (m) => m.t === 'view' && m.view.scene.type === 'intro')).view;
+  assert.equal(v2After.scene.game, 'race');
+  assert.equal(v1.scene.type, 'lobby');
+
+  // snapshot_all captures both rooms and restores them cleanly on a new server
+  admin.send(JSON.stringify({ t: 'snapshot_all' }));
+  const { state } = await next(admin, (m) => m.t === 'snapshot_all');
+  assert.equal(state.rooms.length, 2);
+
+  const PORT2 = 4542;
+  const server2 = spawn(process.execPath, [new URL('../server.js', import.meta.url).pathname], {
+    env: { ...process.env, PORT: PORT2, PUBLIC_URL: 'https://party.example', HOST_KEY: 'sesame', PARTY_STATE: JSON.stringify(state) },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  try {
+    await new Promise((r) => server2.stdout.once('data', r));
+    const admin2 = new WebSocket(`ws://localhost:${PORT2}/ws?role=admin&key=sesame`);
+    const restored = await next(admin2, (m) => m.t === 'rooms');
+    assert.equal(restored.rooms.length, 2);
+    assert.ok(restored.rooms.some((r) => r.code === firstCode && r.topPlayers.some((p) => p.name === 'Bee' && p.score === 75)));
+    assert.ok(restored.rooms.some((r) => r.code === secondCode && r.name === 'Round Two' && r.playerCount === 2));
+    admin2.close();
+  } finally {
+    server2.kill();
+  }
+
+  // Closing room 2 notifies its players and leaves room 1 active
+  const closedPromise = next(p2a, (m) => m.t === 'closed');
+  admin.send(JSON.stringify({ t: 'close_room', code: secondCode }));
+  const closedMsg = await closedPromise;
+  assert.equal(closedMsg.code, secondCode);
+  const afterClose = await next(admin, (m) => m.t === 'rooms' && m.rooms.length === 1);
+  assert.equal(afterClose.rooms[0].code, firstCode);
+
+  for (const s of [admin, host1, host2, bare, p2a, p2b]) s.close();
 });

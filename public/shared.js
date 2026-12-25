@@ -49,7 +49,7 @@ export const RULES = {
 };
 
 /** A socket that keeps coming back, because phones lock and Wi-Fi drops. */
-export function connect(path, { onOpen, onMessage, onDenied, onStatus = () => {} }) {
+export function connect(path, { onOpen, onMessage, onDenied, onMissing, onStatus = () => {} }) {
   let ws;
   let retry = 0;
   let stopped = false;
@@ -68,6 +68,7 @@ export function connect(path, { onOpen, onMessage, onDenied, onStatus = () => {}
     ws.onmessage = (e) => onMessage(JSON.parse(e.data));
     ws.onclose = (e) => {
       if (e.code === 4003) { stopped = true; return onDenied?.(); }
+      if (e.code === 4004) { stopped = true; return onMissing?.(); }
       onStatus(false);
       if (!stopped) timer = setTimeout(open, Math.min(4000, 300 * 2 ** retry++));
     };

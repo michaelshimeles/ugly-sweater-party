@@ -6,9 +6,35 @@ import { INKS, INK_NAMES, SIZES, SHEET, PAPER, inkStroke } from '/ink.js';
 import { connect, syncClock, useSeconds, Timer, Knit, Person, Steps, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
 
 dressPage();
+const playMatch = location.pathname.match(/^\/play\/([A-Za-z0-9]{2,12})$/);
+const urlRoom = playMatch ? playMatch[1].toUpperCase() : null;
+const switching = new URLSearchParams(location.search).has('switch');
+
 const store = {
-  get token() { try { return localStorage.getItem('sweater-token'); } catch { return null; } },
-  set token(v) { try { v ? localStorage.setItem('sweater-token', v) : localStorage.removeItem('sweater-token'); } catch { /* private window */ } },
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, v) { try { v ? localStorage.setItem(key, v) : localStorage.removeItem(key); } catch { /* private window */ } },
+  tokenFor(code) {
+    if (code) return this.get(`sweater-token:${code}`);
+    if (switching) return null;
+    const last = this.get('sweater-last-room');
+    return (last && this.get(`sweater-token:${last}`)) || this.get('sweater-token');
+  },
+  save(code, token) {
+    if (code) {
+      this.set(`sweater-token:${code}`, token);
+      this.set('sweater-last-room', code);
+    } else {
+      this.set('sweater-token', token);
+    }
+  },
+  clear(code) {
+    if (code) this.set(`sweater-token:${code}`, null);
+    else {
+      const last = this.get('sweater-last-room');
+      if (last) this.set(`sweater-token:${last}`, null);
+      this.set('sweater-token', null);
+    }
+  },
 };
 const buzz = (pattern) => navigator.vibrate?.(pattern);
 let net;
@@ -22,21 +48,29 @@ async function stayAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) stayAwake(); });
 
-function Join({ error }) {
+function Join({ error, roomInfo }) {
   const [name, setName] = useState('');
+  const [room, setRoom] = useState('');
+  const bound = Boolean(urlRoom);
+  const needRoom = !bound && roomInfo.needRoom;
   const submit = (e) => {
     e.preventDefault();
     stayAwake();
-    net.send({ t: 'join', name });
+    net.send(needRoom ? { t: 'join', name, room: room.trim().toUpperCase() } : { t: 'join', name });
   };
+  const roomLabel = bound ? `Room ${urlRoom}${roomInfo.name ? ` · ${roomInfo.name}` : ''}` : null;
   return html`<main class="screen join-form">
+    ${roomLabel && html`<p class="kicker">${roomLabel}</p>`}
     <h1>Ugly Sweater Party</h1>
     <form class="patch" onSubmit=${submit}>
+      ${needRoom && html`<label for="room">Room code</label>
+      <input id="room" class="room-code-input" value=${room} onInput=${(e) => setRoom(e.target.value.toUpperCase())} maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" placeholder="Code on the TV (e.g. ABCD)" />`}
       <label for="name">Your name</label>
       <input id="name" value=${name} onInput=${(e) => setName(e.target.value)} maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="What the family calls you" />
       ${error && html`<p class="error" role="alert">${error}</p>`}
-      <button class="primary" disabled=${!name.trim()}>Join the party</button>
+      <button class="primary" disabled=${!name.trim() || (needRoom && !room.trim())}>Join the party</button>
     </form>
+    ${bound && html`<a class="switch-link" href="/?switch=1">Join a different room</a>`}
   </main>`;
 }
 
@@ -44,13 +78,17 @@ function Lobby({ view }) {
   const place = [...view.players].sort((a, b) => b.score - a.score).findIndex((p) => p.id === view.me.id) + 1;
   const captain = view.players.find((p) => p.id === view.captainId);
   const scored = view.players.some((p) => p.score > 0);
+  const room = view.room;
   return html`<main class=${`screen ${view.me.captain ? '' : 'centre'}`}>
-    <div class="badge"><${Knit} name=${view.me.motif} color="#F7ECD6" cls="hero" /><h1>${view.me.name}</h1>
+    <div class="badge">
+      ${room?.code && html`<p class="room-crumb">Room ${room.code}${room.name ? ` · ${room.name}` : ''}</p>`}
+      <${Knit} name=${view.me.motif} color="#F7ECD6" cls="hero" /><h1>${view.me.name}</h1>
       <p>${scored ? `${view.me.score} points, ${ordinal(place)} of ${view.players.length}` : 'You are in. Find your colour on the big screen.'}</p></div>
     ${view.me.captain
       ? html`<section class="stack"><p class="kicker">You run the show. Pick a game</p>${view.games.map((g) => html`<button class="game" disabled=${!g.ready} onClick=${() => net.send({ t: 'control', do: 'start', game: g.id, sceneId: view.sceneId })}>
           <${Knit} name=${RULES[g.id].icon} color="#8E1F2F" /><span><strong>${g.title}</strong><small>${g.ready ? RULES[g.id].blurb : `Needs ${g.min} players`}</small></span></button>`)}</section>`
       : html`<p class="kicker">${captain ? `${captain.name} is picking a game` : 'Waiting for a game'}</p>`}
+    <a class="switch-link" href="/?switch=1">Switch room</a>
   </main>`;
 }
 
@@ -409,15 +447,33 @@ function Screen({ view }) {
 
 function App() {
   const [view, setView] = useState(null);
-  const [mode, setMode] = useState(store.token ? 'loading' : 'join');
+  const initialToken = store.tokenFor(urlRoom);
+  const [mode, setMode] = useState(initialToken ? 'loading' : 'join');
+  const [roomInfo, setRoomInfo] = useState({ code: urlRoom, name: '', needRoom: false });
   const [error, setError] = useState('');
   const [online, setOnline] = useState(true);
+  const activeRoom = useRef(urlRoom);
   useEffect(() => {
-    net = connect('/ws', {
+    const query = urlRoom ? `?room=${encodeURIComponent(urlRoom)}` : '';
+    net = connect(`/ws${query}`, {
       onStatus: setOnline,
-      onOpen: () => { if (store.token) net.send({ t: 'hello', token: store.token }); },
+      onMissing: () => setMode((m) => (m === 'closed' ? 'closed' : 'missing')),
+      onOpen: () => {
+        const tok = store.tokenFor(activeRoom.current);
+        if (tok) net.send({ t: 'hello', token: tok });
+      },
       onMessage: (msg) => {
-        if (msg.t === 'welcome') { store.token = msg.token; setError(''); setMode('play'); onRejoin(); }
+        if (msg.t === 'room_info') setRoomInfo({ code: msg.code, name: msg.name || '', needRoom: Boolean(msg.needRoom) });
+        if (msg.t === 'welcome') {
+          activeRoom.current = msg.room ?? activeRoom.current;
+          store.save(activeRoom.current, msg.token);
+          if (msg.room && !urlRoom && location.pathname === '/') {
+            try { history.replaceState(null, '', `/play/${msg.room}`); } catch { /* ignore */ }
+          }
+          setError('');
+          setMode('play');
+          onRejoin();
+        }
         if (msg.t === 'drawing') onDrawing(msg.strokes);
         if (msg.t === 'view') { keepFresh(msg.view.version); syncClock(msg.view.now); setView(msg.view); }
         if (msg.t === 'race') onProgress(msg.progress);
@@ -426,14 +482,16 @@ function App() {
         if (msg.t === 'cut' || msg.t === 'landed') arena.live.tell(msg);
         if (msg.t === 'notice') onNotice(msg.message);
         if (msg.t === 'error') setError(msg.message);
-        if (msg.t === 'bye') { store.token = null; setView(null); setMode('join'); }
+        if (msg.t === 'bye') { store.clear(activeRoom.current); setView(null); setMode('join'); }
+        if (msg.t === 'closed') { store.clear(activeRoom.current); setView(null); setMode('closed'); }
         if (msg.t === 'replaced') { net.stop(); setMode('replaced'); }
       },
     });
   }, []);
   // Without localStorage the page still knows who it is until it reloads.
   if (mode === 'replaced') return html`<main class="screen centre"><h1>Playing in another tab</h1><p>Close this one, or reload to play here.</p></main>`;
-  if (mode === 'join') return html`<${Join} error=${error} />`;
+  if (mode === 'missing' || mode === 'closed') return html`<main class="screen centre"><h1>${mode === 'closed' ? 'This room has closed' : 'Room not found'}</h1><p>${mode === 'closed' ? 'The host ended this room.' : 'Check the 4-letter code on the big screen.'}</p><a class="primary" href="/?switch=1">Join another room</a></main>`;
+  if (mode === 'join') return html`<${Join} error=${error} roomInfo=${roomInfo} />`;
   if (!view) return html`<main class="screen centre"><h1>Ugly Sweater Party</h1></main>`;
   // Hide the captain's buttons while thumbs are busy. The big screen still has them.
   const { type, phase } = view.scene;

@@ -75,11 +75,11 @@ Host it and no computer has to stay on. Any host that runs Node and allows WebSo
 | `HOST_KEY` | The password for the big screen. Without it, the server makes a new one each time it starts and prints it in the log. |
 | `PORT` | The port to listen on. The default is 4477. |
 
-Phones use the plain address. The big screen uses the same address plus `/host?key=` and your `HOST_KEY`.
+Phones use the plain address (to enter a room code) or `/play/<CODE>` (direct join link, which is what the QR code uses). The Host Admin site is `/admin?key=` plus your `HOST_KEY`, where you can create new rooms while keeping previous rooms active, copy player-only links, and open each room's big screen at `/host/<CODE>?key=...`.
 
-Each server holds one party with 24 seats, and anyone who has the address can join. Share it with your guests, not with the internet. Keep it at one replica, because the party lives in that server's memory.
+Each room holds up to 24 seats, and multiple rooms can run at once on the same server. Keep it at one replica, because the rooms live in that server's memory.
 
-On Railway, name the service `party`, set `HOST_KEY`, link this folder to the project, and publish with `npm run deploy`. It waits for the lobby so it does not interrupt a game, then carries the players, scores and admin over. If a game is still going after 90 seconds, it publishes nothing. Plain `railway up` works too, but brings back whatever party was saved last, up to 12 hours old.
+On Railway, name the service `party`, set `HOST_KEY`, link this folder to the project, and publish with `npm run deploy`. It waits for every active room to reach the lobby so it does not interrupt a game, then carries all rooms, players, scores and admins over. If a game is still going after 90 seconds, it publishes nothing. Plain `railway up` works too, but brings back whatever rooms were saved last, up to 12 hours old.
 
 ## Make it yours
 
@@ -91,10 +91,11 @@ The server is plain Node with one WebSocket library, and there is no build step.
 
 | File | What is in it |
 |---|---|
-| `server.js` | Pages, sockets, QR codes and the public link |
-| `game.js` | The party itself: players, scores, admin, and the slower games |
+| `server.js` | Rooms, pages, sockets, QR codes and the public link |
+| `game.js` | One party room: players, scores, admin, and the slower games |
 | `snow.js`, `duel.js`, `tug.js`, `slice.js`, `flick.js` | One fast game each |
-| `public/host.js` | The big screen |
+| `public/admin.js` | Host Admin site for creating and managing rooms |
+| `public/host.js` | The big screen for a room |
 | `public/play.js` | The phones |
 | `public/flight.js` | Motion and scoring that the server and both screens share |
 

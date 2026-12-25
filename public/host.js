@@ -16,31 +16,39 @@ function Controls({ view }) {
   </footer>`;
 }
 
-function JoinCode({ links }) {
+function JoinCode({ links, room }) {
   const [wantWifi, setWifi] = useState(false);
   const code = wantWifi || links.tunnel === 'off' || links.tunnel === 'failed' ? links.wifi : links.online;
   return html`<section class="patch join">
     ${code
       ? html`<svg viewBox=${`-2 -2 ${code.size + 4} ${code.size + 4}`} shape-rendering="crispEdges" role="img" aria-label="QR code to join"><path d=${code.path} /></svg>
-        <h2>Scan to play</h2><p class="url">${code.url.replace(/^https?:\/\//, '')}</p>`
-      : html`<div class="qr-wait"><${Knit} name="snowflake" color="#8E1F2F" cls="spin" /></div><h2>Making your link</h2><p class="url">This takes about 15 seconds</p>`}
+        <h2>Scan to play</h2>
+        ${room?.code && html`<p class="room-tag">Room <b>${room.code}</b></p>`}
+        <p class="url">${code.url.replace(/^https?:\/\//, '')}</p>`
+      : html`<div class="qr-wait"><${Knit} name="snowflake" color="#8E1F2F" cls="spin" /></div><h2>Making your link</h2>${room?.code && html`<p class="room-tag">Room <b>${room.code}</b></p>`}<p class="url">This takes about 15 seconds</p>`}
     ${links.wifi && links.tunnel !== 'off' && links.tunnel !== 'failed' && html`<button class="link" onClick=${() => setWifi(!wantWifi)}>${wantWifi ? 'Use the online code' : 'Not loading? Use the Wi-Fi code'}</button>`}
     ${links.tunnel === 'failed' && html`<p class="url">Phones must be on this Wi-Fi network</p>`}
   </section>`;
 }
 
+const roomMatch = location.pathname.match(/^\/host\/([A-Za-z0-9]{2,12})$/);
+const urlRoom = roomMatch ? roomMatch[1].toUpperCase() : null;
+const hostKey = new URLSearchParams(location.search).get('key') ?? '';
+const adminHref = `/admin${hostKey ? `?key=${encodeURIComponent(hostKey)}` : ''}`;
+
 const remembered = {
-  get name() { try { return JSON.parse(localStorage.getItem('sweater-admin')) ?? undefined; } catch { return undefined; } },
-  set name(v) { try { typeof v === 'string' ? localStorage.setItem('sweater-admin', JSON.stringify(v)) : localStorage.removeItem('sweater-admin'); } catch { /* private window */ } },
+  key(code) { return code ? `sweater-admin:${code}` : 'sweater-admin'; },
+  get(code) { try { return JSON.parse(localStorage.getItem(this.key(code))) ?? undefined; } catch { return undefined; } },
+  set(code, v) { try { typeof v === 'string' ? localStorage.setItem(this.key(code), JSON.stringify(v)) : localStorage.removeItem(this.key(code)); } catch { /* private window */ } },
 };
-const setAdmin = (name) => { remembered.name = name; net.send({ t: 'admin', name }); };
+const setAdmin = (code, name) => { remembered.set(code, name); net.send({ t: 'admin', name }); };
 
 /** Only the big screen can change this, and it stays put until the big screen changes it again. */
 function AdminMenu({ view }) {
   const captain = view.players.find((p) => p.id === view.captainId);
   const away = typeof view.admin === 'string' && !view.players.some((p) => p.name.toLowerCase() === view.admin.toLowerCase());
   const value = view.admin === undefined ? 'auto' : view.admin === null ? 'none' : `=${captain?.name ?? view.admin}`;
-  const change = (e) => { const v = e.target.value; setAdmin(v === 'auto' ? undefined : v === 'none' ? null : v.slice(1)); e.target.blur(); };
+  const change = (e) => { const v = e.target.value; setAdmin(view.room?.code, v === 'auto' ? undefined : v === 'none' ? null : v.slice(1)); e.target.blur(); };
   return html`<div class="hint admin"><label for="admin">Admin</label>
     <select id="admin" value=${value} onChange=${change}>
       <option value="auto" selected=${value === 'auto'}>First to join${view.admin === undefined && captain ? ` (${captain.name})` : ''}</option>
@@ -53,9 +61,16 @@ function AdminMenu({ view }) {
 function Lobby({ view }) {
   const players = [...view.players].sort((a, b) => b.score - a.score);
   const scored = players.some((p) => p.score > 0);
+  const room = view.room;
   return html`<main class="lobby">
-    <header><h1>Ugly Sweater Party</h1></header>
-    <${JoinCode} links=${view.links} />
+    <header>
+      <h1>Ugly Sweater Party</h1>
+      <div class="room-bar">
+        ${room?.code && html`<span class="room-badge">${room.name ? `${room.name} · ` : ''}Room <b>${room.code}</b></span>`}
+        <a class="quiet rooms-link" href=${adminHref}>Host Admin${view.roomCount > 1 ? ` (${view.roomCount})` : ''}</a>
+      </div>
+    </header>
+    <${JoinCode} links=${view.links} room=${room} />
     <section class="patch guests">
       <div class="guests-top"><h2>${players.length ? (scored ? 'Scores' : `${players.length} at the party`) : 'Waiting for the first guest'}</h2>
         ${scored && html`<button class="primary crown" onClick=${() => net.send({ t: 'control', do: 'finale', sceneId: view.sceneId })}>Crown the winner</button>`}</div>
@@ -319,21 +334,27 @@ function App() {
   const [view, setView] = useState(null);
   const [online, setOnline] = useState(true);
   const [denied, setDenied] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const [closed, setClosed] = useState(false);
   const [sound, setSound] = useState(false);
   const latest = useRef();
   latest.current = view;
   useEffect(() => {
     let count = 0;
-    net = connect(`/ws?role=host&key=${new URLSearchParams(location.search).get('key') ?? ''}`, {
+    const roomQuery = urlRoom ? `&room=${encodeURIComponent(urlRoom)}` : '';
+    net = connect(`/ws?role=host${roomQuery}&key=${encodeURIComponent(hostKey)}`, {
       onStatus: setOnline,
       onDenied: () => setDenied(true),
+      onMissing: () => setMissing(true),
       onMessage: (msg) => {
+        if (msg.t === 'closed') { setClosed(true); return; }
         if (msg.t === 'tick') live.tick(msg);
         if (msg.t === 'race') paintRace(msg.progress);
         if (msg.t !== 'view') return;
         keepFresh(msg.view.version);
         syncClock(msg.view.now);
-        if (!('admin' in msg.view) && remembered.name) net.send({ t: 'admin', name: remembered.name }); // the server started fresh
+        const savedAdmin = remembered.get(msg.view.room?.code);
+        if (!('admin' in msg.view) && savedAdmin) net.send({ t: 'admin', name: savedAdmin }); // the server started fresh
         if (msg.view.players.length > count) sfx.join();
         count = msg.view.players.length;
         setView(msg.view);
@@ -350,6 +371,7 @@ function App() {
     });
   }, []);
   if (denied) return html`<main class="loading"><h1>Private screen</h1><p>Open the big screen with its full link, the one that ends in a key.</p></main>`;
+  if (closed || missing) return html`<main class="loading"><h1>${closed ? 'This room has closed' : 'Room not found'}</h1><p>Pick another room or start a new one from Host Admin.</p><p class="loading-act"><a class="primary" href=${adminHref}>Open Host Admin</a></p></main>`;
   if (!view) return html`<main class="loading"><h1>Ugly Sweater Party</h1></main>`;
   return html`<div class=${`stage on-${view.scene.type}`}>
     <${Screen} view=${view} key=${view.scene.type + (view.scene.phase === 'results')} />
