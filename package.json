@@ -1,5 +1,6 @@
 {
   "name": "ugly-sweater-party",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
