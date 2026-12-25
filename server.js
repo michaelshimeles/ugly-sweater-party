@@ -266,6 +266,51 @@ function dropPlayer(room, id) {
 }
 
 function onPlayerMessage(ws, msg) {
+  if (msg.t === 'check_sessions') {
+    const rawTokens = Array.isArray(msg.tokens) ? msg.tokens.slice(0, MAX_ROOMS + 4) : [];
+    const seen = new Set();
+    const sessions = [];
+    for (const tok of rawTokens) {
+      if (typeof tok !== 'string' || !tok || seen.has(tok)) continue;
+      seen.add(tok);
+      for (const room of rooms.values()) {
+        const player = room.party.findByToken(tok);
+        if (!player) continue;
+        const sceneType = room.party.scene.type;
+        const sceneTitle = GAMES[sceneType]?.title ?? (sceneType === 'finale' ? 'Finale' : sceneType === 'intro' ? `${GAMES[room.party.scene.game]?.title ?? 'Intro'} (Intro)` : 'Lobby');
+        sessions.push({
+          code: room.code,
+          roomName: room.name,
+          playerName: player.name,
+          score: player.score,
+          color: player.color,
+          motif: player.motif,
+          sceneTitle,
+          token: tok,
+        });
+        break;
+      }
+    }
+    return send(ws, { t: 'sessions', sessions });
+  }
+  if (msg.t === 'leave') {
+    if (ws.playerId && ws.roomCode) {
+      const room = rooms.get(ws.roomCode);
+      const id = ws.playerId;
+      ws.playerId = null;
+      if (room) dropPlayer(room, id);
+      return send(ws, { t: 'left', code: room?.code ?? ws.roomCode });
+    }
+    if (typeof msg.token === 'string' && msg.token) {
+      for (const room of rooms.values()) {
+        const player = room.party.findByToken(msg.token);
+        if (!player) continue;
+        dropPlayer(room, player.id);
+        return send(ws, { t: 'left', code: room.code, token: msg.token });
+      }
+    }
+    return send(ws, { t: 'left', token: typeof msg.token === 'string' ? msg.token : null });
+  }
   if (msg.t === 'hello') {
     if (typeof msg.token !== 'string') return send(ws, { t: 'bye' });
     if (ws.boundRoom) {

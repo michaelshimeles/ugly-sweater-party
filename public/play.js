@@ -8,16 +8,26 @@ import { connect, syncClock, useSeconds, Timer, Knit, Person, Steps, RULES, byId
 dressPage();
 const playMatch = location.pathname.match(/^\/play\/([A-Za-z0-9]{2,12})$/);
 const urlRoom = playMatch ? playMatch[1].toUpperCase() : null;
-const switching = new URLSearchParams(location.search).has('switch');
 
 const store = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },
   set(key, v) { try { v ? localStorage.setItem(key, v) : localStorage.removeItem(key); } catch { /* private window */ } },
   tokenFor(code) {
-    if (code) return this.get(`sweater-token:${code}`);
-    if (switching) return null;
-    const last = this.get('sweater-last-room');
-    return (last && this.get(`sweater-token:${last}`)) || this.get('sweater-token');
+    if (!code) return null;
+    return this.get(`sweater-token:${code}`) || this.get('sweater-token');
+  },
+  allTokens() {
+    const out = new Set();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k === 'sweater-token' || k?.startsWith('sweater-token:')) {
+          const v = localStorage.getItem(k);
+          if (v) out.add(v);
+        }
+      }
+    } catch { /* private window */ }
+    return [...out];
   },
   save(code, token) {
     if (code) {
@@ -28,12 +38,38 @@ const store = {
     }
   },
   clear(code) {
-    if (code) this.set(`sweater-token:${code}`, null);
-    else {
-      const last = this.get('sweater-last-room');
-      if (last) this.set(`sweater-token:${last}`, null);
-      this.set('sweater-token', null);
+    if (code) {
+      const tok = this.get(`sweater-token:${code}`);
+      this.set(`sweater-token:${code}`, null);
+      if (tok && this.get('sweater-token') === tok) this.set('sweater-token', null);
+      if (this.get('sweater-last-room') === code) this.set('sweater-last-room', null);
     }
+  },
+  removeToken(token) {
+    if (!token) return;
+    try {
+      const drop = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if ((k === 'sweater-token' || k?.startsWith('sweater-token:')) && localStorage.getItem(k) === token) drop.push(k);
+      }
+      for (const k of drop) localStorage.removeItem(k);
+    } catch { /* private window */ }
+  },
+  syncSessions(validSessions) {
+    const valid = new Set(validSessions.map((s) => s.token));
+    try {
+      const drop = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k === 'sweater-token' || k?.startsWith('sweater-token:')) {
+          if (!valid.has(localStorage.getItem(k))) drop.push(k);
+        }
+      }
+      for (const k of drop) localStorage.removeItem(k);
+      for (const s of validSessions) localStorage.setItem(`sweater-token:${s.code}`, s.token);
+      if (localStorage.getItem('sweater-token')) localStorage.removeItem('sweater-token');
+    } catch { /* private window */ }
   },
 };
 const buzz = (pattern) => navigator.vibrate?.(pattern);
@@ -48,7 +84,7 @@ async function stayAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) stayAwake(); });
 
-function Join({ error, roomInfo }) {
+function Join({ error, roomInfo, sessions, onLeaveSession }) {
   const [name, setName] = useState('');
   const [room, setRoom] = useState('');
   const bound = Boolean(urlRoom);
@@ -62,7 +98,21 @@ function Join({ error, roomInfo }) {
   return html`<main class="screen join-form">
     ${roomLabel && html`<p class="kicker">${roomLabel}</p>`}
     <h1>Ugly Sweater Party</h1>
+    ${!bound && sessions.length > 0 && html`<section class="patch saved-rooms">
+      <div class="saved-head"><h2>Your rooms</h2><p class="hint">Rejoin an active room or remove yourself from it.</p></div>
+      <ul class="saved-list">${sessions.map((s) => html`<li key=${s.code}>
+        <div class="saved-info">
+          <div class="saved-top"><span class="mini-code">${s.code}</span><strong>${s.roomName || `Room ${s.code}`}</strong><small>${s.sceneTitle}</small></div>
+          <div class="saved-me"><${Person} p=${{ name: s.playerName, color: s.color, motif: s.motif }} />${s.score > 0 && html`<b>${s.score} pts</b>`}</div>
+        </div>
+        <div class="saved-actions">
+          <a class="primary sm" href=${`/play/${s.code}`}>Rejoin</a>
+          <button class="quiet sm" type="button" onClick=${() => onLeaveSession(s)}>Remove me</button>
+        </div>
+      </li>`)}</ul>
+    </section>`}
     <form class="patch" onSubmit=${submit}>
+      ${!bound && sessions.length > 0 && html`<h2>Join a room</h2>`}
       ${needRoom && html`<label for="room">Room code</label>
       <input id="room" class="room-code-input" value=${room} onInput=${(e) => setRoom(e.target.value.toUpperCase())} maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" placeholder="Code on the TV (e.g. ABCD)" />`}
       <label for="name">Your name</label>
@@ -70,11 +120,13 @@ function Join({ error, roomInfo }) {
       ${error && html`<p class="error" role="alert">${error}</p>`}
       <button class="primary" disabled=${!name.trim() || (needRoom && !room.trim())}>Join the party</button>
     </form>
-    ${bound && html`<a class="switch-link" href="/?switch=1">Join a different room</a>`}
+    ${bound
+      ? html`<a class="switch-link" href="/">All rooms / join another</a>`
+      : html`<div class="host-cta"><a class="quiet sm" href="/admin">Start a new room (Host Admin)</a></div>`}
   </main>`;
 }
 
-function Lobby({ view }) {
+function Lobby({ view, onLeaveRoom }) {
   const place = [...view.players].sort((a, b) => b.score - a.score).findIndex((p) => p.id === view.me.id) + 1;
   const captain = view.players.find((p) => p.id === view.captainId);
   const scored = view.players.some((p) => p.score > 0);
@@ -88,7 +140,10 @@ function Lobby({ view }) {
       ? html`<section class="stack"><p class="kicker">You run the show. Pick a game</p>${view.games.map((g) => html`<button class="game" disabled=${!g.ready} onClick=${() => net.send({ t: 'control', do: 'start', game: g.id, sceneId: view.sceneId })}>
           <${Knit} name=${RULES[g.id].icon} color="#8E1F2F" /><span><strong>${g.title}</strong><small>${g.ready ? RULES[g.id].blurb : `Needs ${g.min} players`}</small></span></button>`)}</section>`
       : html`<p class="kicker">${captain ? `${captain.name} is picking a game` : 'Waiting for a game'}</p>`}
-    <a class="switch-link" href="/?switch=1">Switch room</a>
+    <div class="lobby-foot">
+      <a class="switch-link" href="/">Switch room</a>
+      <button class="switch-link danger-link" type="button" onClick=${onLeaveRoom}>Leave room</button>
+    </div>
   </main>`;
 }
 
@@ -425,7 +480,7 @@ function Finale({ view }) {
     <p>${view.me.score} points</p>${award && html`<p class="gain">${award.title}</p>`}</main>`;
 }
 
-function Screen({ view }) {
+function Screen({ view, onLeaveRoom }) {
   const { type, phase, playing } = view.scene;
   if (type === 'intro') return html`<${Intro} view=${view} />`;
   if (type === 'race') return phase === 'results' ? html`<${RaceResults} view=${view} />` : playing ? html`<${Hooves} view=${view} />` : html`<${SitOut} />`;
@@ -442,14 +497,15 @@ function Screen({ view }) {
   if (type === 'sketch') return phase === 'draw' ? (playing ? html`<${Sketchpad} view=${view} key=${view.scene.round} />` : html`<${SitOut} />`) : phase === 'vote' ? html`<${SketchVote} view=${view} />` : html`<${SketchResult} view=${view} />`;
   if (type === 'charades') return html`<${Charades} view=${view} />`;
   if (type === 'finale') return html`<${Finale} view=${view} />`;
-  return html`<${Lobby} view=${view} />`;
+  return html`<${Lobby} view=${view} onLeaveRoom=${onLeaveRoom} />`;
 }
 
 function App() {
   const [view, setView] = useState(null);
-  const initialToken = store.tokenFor(urlRoom);
+  const initialToken = urlRoom ? store.tokenFor(urlRoom) : null;
   const [mode, setMode] = useState(initialToken ? 'loading' : 'join');
   const [roomInfo, setRoomInfo] = useState({ code: urlRoom, name: '', needRoom: false });
+  const [sessions, setSessions] = useState([]);
   const [error, setError] = useState('');
   const [online, setOnline] = useState(true);
   const activeRoom = useRef(urlRoom);
@@ -459,11 +515,29 @@ function App() {
       onStatus: setOnline,
       onMissing: () => setMode((m) => (m === 'closed' ? 'closed' : 'missing')),
       onOpen: () => {
-        const tok = store.tokenFor(activeRoom.current);
-        if (tok) net.send({ t: 'hello', token: tok });
+        if (activeRoom.current) {
+          const tok = store.tokenFor(activeRoom.current);
+          if (tok) net.send({ t: 'hello', token: tok });
+        } else {
+          const tokens = store.allTokens();
+          if (tokens.length) net.send({ t: 'check_sessions', tokens });
+        }
       },
       onMessage: (msg) => {
         if (msg.t === 'room_info') setRoomInfo({ code: msg.code, name: msg.name || '', needRoom: Boolean(msg.needRoom) });
+        if (msg.t === 'sessions') {
+          store.syncSessions(msg.sessions);
+          setSessions(msg.sessions);
+        }
+        if (msg.t === 'left') {
+          if (msg.token) {
+            store.removeToken(msg.token);
+            setSessions((list) => list.filter((s) => s.token !== msg.token));
+          } else {
+            store.clear(msg.code || activeRoom.current);
+            location.href = '/';
+          }
+        }
         if (msg.t === 'welcome') {
           activeRoom.current = msg.room ?? activeRoom.current;
           store.save(activeRoom.current, msg.token);
@@ -488,16 +562,33 @@ function App() {
       },
     });
   }, []);
+
+  const leaveSession = (s) => {
+    const label = s.roomName ? `${s.roomName} (${s.code})` : `Room ${s.code}`;
+    const scoreNote = s.score > 0 ? ` (${s.score} points)` : '';
+    if (!confirm(`Remove ${s.playerName}${scoreNote} from ${label}?`)) return;
+    net.send({ t: 'leave', token: s.token });
+  };
+
+  const leaveCurrentRoom = () => {
+    if (!view) return;
+    const code = view.room?.code ?? activeRoom.current;
+    const label = view.room?.name ? `${view.room.name} (${code})` : `Room ${code}`;
+    const scoreNote = view.me.score > 0 ? ` (${view.me.score} points)` : '';
+    if (!confirm(`Remove ${view.me.name}${scoreNote} from ${label}?`)) return;
+    net.send({ t: 'leave' });
+  };
+
   // Without localStorage the page still knows who it is until it reloads.
   if (mode === 'replaced') return html`<main class="screen centre"><h1>Playing in another tab</h1><p>Close this one, or reload to play here.</p></main>`;
-  if (mode === 'missing' || mode === 'closed') return html`<main class="screen centre"><h1>${mode === 'closed' ? 'This room has closed' : 'Room not found'}</h1><p>${mode === 'closed' ? 'The host ended this room.' : 'Check the 4-letter code on the big screen.'}</p><a class="primary" href="/?switch=1">Join another room</a></main>`;
-  if (mode === 'join') return html`<${Join} error=${error} roomInfo=${roomInfo} />`;
+  if (mode === 'missing' || mode === 'closed') return html`<main class="screen centre"><h1>${mode === 'closed' ? 'This room has closed' : 'Room not found'}</h1><p>${mode === 'closed' ? 'The host ended this room.' : 'Check the 4-letter code on the big screen.'}</p><a class="primary" href="/">Go to rooms</a></main>`;
+  if (mode === 'join') return html`<${Join} error=${error} roomInfo=${roomInfo} sessions=${sessions} onLeaveSession=${leaveSession} />`;
   if (!view) return html`<main class="screen centre"><h1>Ugly Sweater Party</h1></main>`;
   // Hide the captain's buttons while thumbs are busy. The big screen still has them.
   const { type, phase } = view.scene;
   const running = (['snow', 'slice', 'flick', 'duel', 'tug'].includes(type) && phase !== 'results') || (type === 'race' && phase !== 'results') || (type === 'wordle' && phase === 'play' && view.scene.mine && !view.scene.mine.done) || (type === 'charades' && phase === 'act') || (type === 'sketch' && phase === 'draw') || (type === 'trivia' && phase === 'play' && view.scene.mine && !view.scene.mine.done);
   return html`<div class="shell">
-    <${Screen} view=${view} key=${view.scene.type + (view.scene.phase === 'results')} />
+    <${Screen} view=${view} onLeaveRoom=${leaveCurrentRoom} key=${view.scene.type + (view.scene.phase === 'results')} />
     ${view.controls.length > 0 && !running && html`<footer class="controls"><small>You run the show</small><div>${view.controls.map((c) => html`<button class=${c.quiet ? 'quiet' : 'primary'} onClick=${() => net.send({ t: 'control', do: c.do, sceneId: view.sceneId })}>${c.label}</button>`)}</div></footer>`}
     ${!online && html`<div class="offline">Reconnecting</div>`}
   </div>`;

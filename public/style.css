@@ -516,8 +516,26 @@ input::placeholder { color: #8c7672; }
 .room-code-input { font-family: Display; font-size: 1.35em; letter-spacing: .18em; text-transform: uppercase; text-align: center; }
 .room-code-input::placeholder { font-family: Body, sans-serif; font-size: .74em; letter-spacing: normal; text-transform: none; }
 .room-crumb { font-size: .85em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
-.switch-link { display: inline-block; margin-top: auto; padding: .4em .8em; color: var(--cream-dim); text-decoration: underline; text-underline-offset: 3px; font-size: .9em; font-weight: 600; text-align: center; }
+.switch-link { display: inline-block; padding: .4em .8em; color: var(--cream-dim); text-decoration: underline; text-underline-offset: 3px; font-size: .9em; font-weight: 600; text-align: center; }
+.lobby-foot { margin-top: auto; display: flex; justify-content: center; align-items: center; gap: 1.2em; padding-top: .8em; }
+.danger-link { color: #F5B7B1; }
+.host-cta { margin-top: .3em; text-align: center; }
+.host-cta a { display: inline-flex; align-items: center; text-decoration: none; }
+.saved-rooms { width: 100%; display: grid; gap: .8em; text-align: left; }
+.saved-head h2 { font-size: 1.25em; }
+.saved-list { display: grid; gap: .7em; position: relative; z-index: 1; }
+.saved-list li { display: grid; gap: .6em; background: #fff; border: 1px solid #d9c4a2; border-radius: 10px; padding: .75em .85em; }
+.saved-info { display: grid; gap: .35em; }
+.saved-top { display: flex; flex-wrap: wrap; align-items: center; gap: .45em; }
+.saved-top strong { font-size: 1.05em; }
+.saved-top small { margin-left: auto; color: var(--ink-soft); font-weight: 600; }
+.mini-code { font-family: Display; font-size: .9em; letter-spacing: .1em; background: var(--wool); color: var(--cream); padding: .12em .42em; border-radius: 6px; }
+.saved-me { display: flex; align-items: center; gap: .5em; font-size: .95em; }
+.saved-me b { margin-left: auto; color: var(--wool); font-variant-numeric: tabular-nums; }
+.saved-actions { display: flex; gap: .55em; }
+.saved-actions a, .saved-actions button { flex: 1; min-height: 2.6em; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .phone a.primary { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.admin-nav { display: flex; gap: .6em; align-items: center; }
 
 /* ---------- host admin site ---------- */
 .admin-page { font-size: 16px; }

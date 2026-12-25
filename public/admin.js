@@ -5,7 +5,12 @@ import { connect, Person, keepFresh } from '/shared.js';
 dressPage();
 let net;
 
-const hostKey = () => new URLSearchParams(location.search).get('key') ?? '';
+const keyStore = {
+  get() { try { return localStorage.getItem('sweater-host-key') ?? ''; } catch { return ''; } },
+  set(v) { try { v ? localStorage.setItem('sweater-host-key', v) : localStorage.removeItem('sweater-host-key'); } catch { /* private window */ } },
+};
+const urlKey = new URLSearchParams(location.search).get('key') ?? '';
+const hostKey = () => urlKey || keyStore.get();
 const keyQuery = () => {
   const k = hostKey();
   return k ? `?key=${encodeURIComponent(k)}` : '';
@@ -99,7 +104,7 @@ function RoomCard({ room, baseUrl, isNew, onClose, onRename }) {
 
     <div class="room-actions">
       <a class="primary" href=${tvPath} target="_blank" rel="noopener">Open TV screen ↗</a>
-      <a class="secondary" href=${tvPath}>Open here</a>
+      <a class="secondary" href=${`/play/${room.code}`}>Join as player</a>
       <button class="quiet danger" type="button" onClick=${confirmClose}>Close room</button>
     </div>
   </article>`;
@@ -114,11 +119,13 @@ function App() {
   const [freshCode, setFreshCode] = useState(null);
 
   useEffect(() => {
-    net = connect(`/ws?role=admin&key=${encodeURIComponent(hostKey())}`, {
+    const activeKey = hostKey();
+    net = connect(`/ws?role=admin&key=${encodeURIComponent(activeKey)}`, {
       onStatus: setOnline,
-      onDenied: () => setDenied(true),
+      onDenied: () => { keyStore.set(''); setDenied(true); },
       onMessage: (msg) => {
         if (msg.t === 'rooms') {
+          if (activeKey) keyStore.set(activeKey);
           keepFresh(msg.version);
           setData(msg);
           setError('');
@@ -152,7 +159,8 @@ function App() {
           <p class="admin-sub">Start a new room anytime. Previous rooms stay active with their players and scores until you close them.</p>
         </div>
         <div class="admin-nav">
-          <a class="quiet" href="/" target="_blank" rel="noopener">Player site ↗</a>
+          <a class="quiet" href="/">Player site</a>
+          ${hostKey() && html`<button class="quiet" type="button" onClick=${() => { keyStore.set(''); location.href = '/admin'; }}>Lock</button>`}
         </div>
       </header>
 

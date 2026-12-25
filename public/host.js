@@ -33,7 +33,9 @@ function JoinCode({ links, room }) {
 
 const roomMatch = location.pathname.match(/^\/host\/([A-Za-z0-9]{2,12})$/);
 const urlRoom = roomMatch ? roomMatch[1].toUpperCase() : null;
-const hostKey = new URLSearchParams(location.search).get('key') ?? '';
+const savedHostKey = (() => { try { return localStorage.getItem('sweater-host-key') ?? ''; } catch { return ''; } })();
+const urlHostKey = new URLSearchParams(location.search).get('key') ?? '';
+const hostKey = urlHostKey || savedHostKey;
 const adminHref = `/admin${hostKey ? `?key=${encodeURIComponent(hostKey)}` : ''}`;
 
 const remembered = {
@@ -344,13 +346,14 @@ function App() {
     const roomQuery = urlRoom ? `&room=${encodeURIComponent(urlRoom)}` : '';
     net = connect(`/ws?role=host${roomQuery}&key=${encodeURIComponent(hostKey)}`, {
       onStatus: setOnline,
-      onDenied: () => setDenied(true),
+      onDenied: () => { try { localStorage.removeItem('sweater-host-key'); } catch {} setDenied(true); },
       onMissing: () => setMissing(true),
       onMessage: (msg) => {
         if (msg.t === 'closed') { setClosed(true); return; }
         if (msg.t === 'tick') live.tick(msg);
         if (msg.t === 'race') paintRace(msg.progress);
         if (msg.t !== 'view') return;
+        if (hostKey) { try { localStorage.setItem('sweater-host-key', hostKey); } catch {} }
         keepFresh(msg.view.version);
         syncClock(msg.view.now);
         const savedAdmin = remembered.get(msg.view.room?.code);
@@ -370,7 +373,7 @@ function App() {
       net.send({ t: 'control', do: v.controls[0].do, sceneId: v.sceneId });
     });
   }, []);
-  if (denied) return html`<main class="loading"><h1>Private screen</h1><p>Open the big screen with its full link, the one that ends in a key.</p></main>`;
+  if (denied) return html`<main class="loading"><h1>Private screen</h1><p>Open the big screen with its full link, or unlock Host Admin first.</p><p class="loading-act"><a class="primary" href="/admin">Open Host Admin</a></p></main>`;
   if (closed || missing) return html`<main class="loading"><h1>${closed ? 'This room has closed' : 'Room not found'}</h1><p>Pick another room or start a new one from Host Admin.</p><p class="loading-act"><a class="primary" href=${adminHref}>Open Host Admin</a></p></main>`;
   if (!view) return html`<main class="loading"><h1>Ugly Sweater Party</h1></main>`;
   return html`<div class=${`stage on-${view.scene.type}`}>

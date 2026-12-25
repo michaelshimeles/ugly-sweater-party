@@ -158,3 +158,44 @@ test('admin can create a new room while keeping the previous room active and iso
 
   for (const s of [admin, host1, host2, bare, p2a, p2b]) s.close();
 });
+
+test('players can inspect their own saved rooms and remove themselves from old rooms', async () => {
+  const admin = new WebSocket(`ws://localhost:${PORT}/ws?role=admin&key=sesame`);
+  const { rooms: initialRooms } = await next(admin, (m) => m.t === 'rooms');
+  const firstCode = initialRooms[0].code;
+
+  // Join a player in room 1
+  const p = await open(`?room=${firstCode}`);
+  p.send(JSON.stringify({ t: 'join', name: 'Leaver' }));
+  const welcome = await next(p, (m) => m.t === 'welcome');
+
+  // From /, check_sessions only returns rooms matching valid tokens (never bogus ones)
+  const home = await open();
+  home.send(JSON.stringify({ t: 'check_sessions', tokens: [welcome.token, 'not-a-real-token'] }));
+  const { sessions } = await next(home, (m) => m.t === 'sessions');
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].code, firstCode);
+  assert.equal(sessions[0].playerName, 'Leaver');
+
+  // Leaving via token from / removes the player from the old room while keeping others intact
+  home.send(JSON.stringify({ t: 'leave', token: welcome.token }));
+  const left = await next(home, (m) => m.t === 'left');
+  assert.equal(left.code, firstCode);
+
+  // Token is no longer valid in check_sessions, and Bee is still in room 1
+  home.send(JSON.stringify({ t: 'check_sessions', tokens: [welcome.token, 'bee-token'] }));
+  const after = await next(home, (m) => m.t === 'sessions');
+  assert.deepEqual(after.sessions.map((s) => s.playerName), ['Bee']);
+
+  // Leaving from inside a room removes that player too
+  const p2 = await open(`?room=${firstCode}`);
+  p2.send(JSON.stringify({ t: 'join', name: 'Quitter' }));
+  const w2 = await next(p2, (m) => m.t === 'welcome');
+  p2.send(JSON.stringify({ t: 'leave' }));
+  await next(p2, (m) => m.t === 'left');
+  home.send(JSON.stringify({ t: 'check_sessions', tokens: [w2.token] }));
+  const after2 = await next(home, (m) => m.t === 'sessions');
+  assert.equal(after2.sessions.length, 0);
+
+  for (const s of [admin, p, home, p2]) s.close();
+});
