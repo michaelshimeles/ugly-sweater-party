@@ -534,7 +534,7 @@ await lead('Start');
 await captain.page.getByText('Find this on the TV').waitFor();
 await tv.waitForTimeout(300); await shot(tv, '131-tv-flick-countdown'); await shot(second.page, '132-phone-flick-countdown');
 await until(() => seen.view.scene.phase === 'play' && seen.tick?.g?.length > 3, 'targets');
-// Every word that says what you hit stays in one piece, on the smallest phone too.
+// Every word this label can show stays in one piece, on the smallest phone too.
 for (const { name, page } of phones.slice(0, 3)) {
   const broken = await page.evaluate((labels) => {
     const copy = document.querySelector('.landed').cloneNode(true);
@@ -546,7 +546,7 @@ for (const { name, page } of phones.slice(0, 3)) {
     }
     copy.remove();
     return out;
-  }, ['Snowman', 'Gingerbread', 'Bell', 'Golden reindeer', 'That was Santa']);
+  }, ['Snowman', 'Gingerbread', 'Bell', 'Golden reindeer', 'That was Santa', 'Over the hills', 'Flick harder', 'Missed', 'Flick up', 'Flick it, then let go']);
   assert.deepEqual(broken, [], `split over two lines on ${name}'s phone`);
 }
 const idOf = (name) => seen.view.players.find((p) => p.name === name).id;
