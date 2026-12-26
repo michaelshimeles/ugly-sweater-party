@@ -589,6 +589,21 @@ assert.ok(thrown >= 15 && hits >= thrown * 0.75, `aimed flicks hit things: ${hit
 await until(() => seen.view.scene.phase === 'roundend', 'the end of the round'); await tv.waitForTimeout(400);
 await shot(tv, '137-tv-flick-round'); await shot(captain.page, '138-phone-flick-round');
 await until(() => seen.view.scene.phase === 'play' && seen.view.scene.round === 3, 'round 3', 30_000);
+// Every word this label can show stays in one piece, on the smallest phone too.
+for (const { name, page } of phones.slice(0, 3)) {
+  const broken = await page.evaluate((labels) => {
+    const copy = document.querySelector('.landed').cloneNode(true);
+    document.querySelector('.flickpad').append(copy);
+    const h1 = copy.querySelector('h1'); const range = document.createRange(); const out = [];
+    for (const label of labels) {
+      h1.textContent = label;
+      for (const { 0: word, index } of label.matchAll(/\S+/g)) { range.setStart(h1.firstChild, index); range.setEnd(h1.firstChild, index + word.length); if (range.getClientRects().length > 1) out.push(word); }
+    }
+    copy.remove();
+    return out;
+  }, ['Snowman', 'Gingerbread', 'Bell', 'Golden reindeer', 'That was Santa', 'Over the hills', 'Flick harder', 'Missed', 'Flick up', 'Flick it, then let go']);
+  assert.deepEqual(broken, [], `split over two lines on ${name}'s phone`);
+}
 await tv.waitForTimeout(3000); await shot(tv, '139-tv-flick-round3');
 await tv.getByText('has the best arm').or(tv.getByRole('heading', { name: / tie$/ })).waitFor({ timeout: 25_000 });
 await shot(tv, '140-tv-flick-results'); await shot(captain.page, '141-phone-flick-results');
