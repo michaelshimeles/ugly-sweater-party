@@ -168,6 +168,18 @@ const marksOn = (page) => page.evaluate(() => [...document.querySelectorAll('.bo
   word: [...row.children].map((t) => t.textContent).join(''),
   marks: [...row.children].map((t) => ['g', 'y', 'x'].find((m) => t.classList.contains(m)) ?? '').join(''),
 })).filter((row) => row.marks.length === 5));
+// Guess the word that leaves the fewest answers in the worst case, even one that cannot be right, so Alex never runs out of guesses.
+const bestGuess = (options) => {
+  let best, fewest = Infinity;
+  for (const guess of new Set([...options, ...WORDLE_WORDS])) {
+    const left = {};
+    for (const w of options) { const m = mark(guess, w); left[m] = (left[m] ?? 0) + 1; }
+    const worst = Math.max(...Object.values(left));
+    if (worst < fewest) [best, fewest] = [guess, worst];
+  }
+  return best;
+};
+const opener = bestGuess(WORDLE_WORDS);
 for (let round = 1; round <= 3; round++) {
   await tv.getByText(`Word ${round} of 3`).waitFor();
   await captain.page.locator('.keys').waitFor();
@@ -177,7 +189,8 @@ for (let round = 1; round <= 3; round++) {
     await shot(captain.page, '31-phone-wordle-refused');
     for (let i = 0; i < 5; i++) await captain.page.getByRole('button', { name: 'Delete' }).click();
   }
-  const fillers = ['crane', 'moist', 'bulky', 'fjord', 'vibes'];
+  const fillers = ['fjord', 'vibes', 'whelp', 'dumpy'];
+  assert.ok(!fillers.some((w) => WORDLE_WORDS.includes(w)), 'a filler must never be the answer');
   await Promise.all(phones.slice(2).map(({ page }, i) => (async () => { for (const w of fillers.slice(0, 2 + (i % 3))) { await type(page, w); await page.waitForTimeout(150); } })()));
   if (round === 1) { await tv.waitForTimeout(900); await shot(tv, '32-tv-wordle'); await shot(phones[2].page, '37-small-phone-wordle'); }
   // Alex solves it by reading the colors off the screen, like a person would.
@@ -185,7 +198,7 @@ for (let round = 1; round <= 3; round++) {
   for (let guess = 0; guess < 6; guess++) {
     const rows = await marksOn(captain.page);
     options = WORDLE_WORDS.filter((w) => rows.every((r) => mark(r.word, w) === r.marks && r.word !== w));
-    await type(captain.page, options[Math.floor(options.length / 2)]);
+    await type(captain.page, rows.length ? bestGuess(options) : opener);
     await captain.page.waitForFunction((n) => document.querySelectorAll('.board .tiles .g, .board .tiles .y, .board .tiles .x').length >= n * 5 || document.querySelector('.wordle-done'), rows.length + 1);
     if (round === 1 && guess === 1) { await captain.page.waitForTimeout(1000); await shot(captain.page, '33-phone-wordle'); }
     if (await captain.page.locator('.wordle-done').count()) break;

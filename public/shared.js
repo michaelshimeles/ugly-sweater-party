@@ -32,7 +32,7 @@ export const RULES = {
   },
   wordle: {
     title: 'Wordle Race', icon: 'tiles', blurb: 'Same word, own board. First to solve it wins.',
-    steps: ['Everyone gets the same five-letter word. It has something to do with Christmas.', 'Green is the right spot. Gold is the wrong spot. Dark is not in the word.', 'First to solve it takes 500 points. No clock, so everyone else can keep going for fewer.'],
+    steps: ['Everyone gets the same five-letter word. It can be any everyday word, not just a Christmas one.', 'Green is the right spot. Gold is the wrong spot. Dark is not in the word.', 'First to solve it takes 500 points. No clock, so everyone else can keep going for fewer.'],
   },
   trivia: {
     title: 'Christmas Bible Trivia', icon: 'bible', blurb: 'How well do you know the real story?',
