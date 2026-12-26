@@ -481,6 +481,7 @@ input::placeholder { color: #8c7672; }
 .slicepad.ice .standing { color: var(--cream); }
 .flickpad { background: #1D4757; }
 .landed { position: absolute; inset: 20% 3.6em auto; text-align: center; min-height: 6em; }
+.phone .landed h1 { font-size: min(2.3em, (100vw - 7.2em) / 7.7); } /* 7.2em is the space at the sides, and "Gingerbread" is 7.55 times as wide as its font size */
 .landed p { font: 400 3.4em Display; line-height: 1.1; }
 .landed.good p { color: var(--gold); }
 .landed.bad p { color: #FF8A8A; }

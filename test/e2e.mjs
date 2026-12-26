@@ -534,6 +534,21 @@ await lead('Start');
 await captain.page.getByText('Find this on the TV').waitFor();
 await tv.waitForTimeout(300); await shot(tv, '131-tv-flick-countdown'); await shot(second.page, '132-phone-flick-countdown');
 await until(() => seen.view.scene.phase === 'play' && seen.tick?.g?.length > 3, 'targets');
+// Every word that says what you hit stays in one piece, on the smallest phone too.
+for (const { name, page } of phones.slice(0, 3)) {
+  const broken = await page.evaluate((labels) => {
+    const copy = document.querySelector('.landed').cloneNode(true);
+    document.querySelector('.flickpad').append(copy);
+    const h1 = copy.querySelector('h1'); const range = document.createRange(); const out = [];
+    for (const label of labels) {
+      h1.textContent = label;
+      for (const { 0: word, index } of label.matchAll(/\S+/g)) { range.setStart(h1.firstChild, index); range.setEnd(h1.firstChild, index + word.length); if (range.getClientRects().length > 1) out.push(word); }
+    }
+    copy.remove();
+    return out;
+  }, ['Snowman', 'Gingerbread', 'Bell', 'Golden reindeer', 'That was Santa']);
+  assert.deepEqual(broken, [], `split over two lines on ${name}'s phone`);
+}
 const idOf = (name) => seen.view.players.find((p) => p.name === name).id;
 const clock = () => Date.now() - seen.view.scene.startAt;
 /** The thumb speed that would hit a target, allowing for the time the flick itself takes. */
