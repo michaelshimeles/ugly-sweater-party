@@ -215,6 +215,18 @@ test('wordle: every answer is five letters and listed once', () => {
   assert.equal(new Set(CHARADES).size, CHARADES.length);
 });
 
+test('wordle: there are too many answers to learn by heart', () => {
+  assert.ok(WORDLE_WORDS.length >= 1000, `only ${WORDLE_WORDS.length} answers`);
+});
+
+test('wordle: a new room does not bring back words another room just had', () => {
+  const other = new Party();
+  const seen = [];
+  for (let i = 0; i < 150; i++) for (const room of [party, other]) { room.wordleRound(1); seen.push(room.scene.answer); }
+  other.dispose();
+  assert.equal(new Set(seen).size, seen.length, `${seen.length - new Set(seen).size} of ${seen.length} words came up twice`);
+});
+
 test('wordle: first to solve wins, and there is no clock for anyone else', () => {
   const [a, b, c] = crowd(3);
   start('wordle');

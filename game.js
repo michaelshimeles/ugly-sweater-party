@@ -40,6 +40,7 @@ export const GAMES = {
 };
 
 const DICTIONARY = new Set([...readFileSync(new URL('./words5.txt', import.meta.url), 'utf8').trim().split('\n'), ...WORDLE_WORDS]);
+const usedAnswers = new Set(); // shared by every room, because the same people play in more than one
 
 /** g = right place, y = in the word elsewhere, x = not in the word (or no copies left). */
 export function mark(guess, answer) {
@@ -88,7 +89,6 @@ export class Party {
     this.scene = { type: 'lobby' };
     this.usedWords = new Set();
     this.pastImpostors = new Set();
-    this.usedAnswers = new Set();
     this.charadeDeck = [];
     this.sketchDeck = [];
     this.triviaDeck = [];
@@ -537,13 +537,13 @@ export class Party {
   // ---- Wordle Race ----
 
   wordleRound(round) {
-    let pool = WORDLE_WORDS.filter((w) => !this.usedAnswers.has(w));
+    let pool = WORDLE_WORDS.filter((w) => !usedAnswers.has(w));
     if (!pool.length) {
-      this.usedAnswers.clear();
+      usedAnswers.clear();
       pool = WORDLE_WORDS;
     }
     const answer = pick(pool);
-    this.usedAnswers.add(answer);
+    usedAnswers.add(answer);
     const boards = new Map(this.online().map((p) => [p.id, { rows: [], done: false, place: null, seconds: null }]));
     this.go({ type: 'wordle', phase: 'play', round, rounds: WORDLE_ROUNDS, answer, boards, startedAt: Date.now() }); // no clock: it ends when everyone is done, or someone ends the round
   }

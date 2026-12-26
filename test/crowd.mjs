@@ -106,10 +106,11 @@ lead('end');
 await settle();
 if (PART === 'wordle') {
 await start('wordle');
-const words = ['crane', 'moist', 'bulky', 'fjord', 'vibes', 'whelp'];
+const answers = (await import('../content.js')).WORDLE_WORDS;
+const words = ['fjord', 'vibes', 'whelp', 'dumpy', 'gawky'];
+if (words.some((w) => answers.includes(w))) throw new Error('A scripted guess must never be the answer');
 for (const [i, g] of guests.entries()) for (const w of words.slice(0, 1 + (i % 5))) g.send({ t: 'word', word: w });
 await check('wordle');
-const answers = (await import('../content.js')).WORDLE_WORDS;
 const { mark } = await import('../game.js');
 const { rows } = guests[4].view.scene.mine;
 const options = answers.filter((a) => rows.every((r) => mark(r.word, a) === r.marks));

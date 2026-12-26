@@ -15,12 +15,72 @@ export const CATEGORIES = [
   { name: 'Reasons to leave the party early', words: ['Babysitter', 'Early flight', 'Headache', 'Last train', 'The dog is alone', 'Work tomorrow', 'Bad date', 'Ran out of drinks'] },
 ];
 
-// Wordle Race answers. Each one must be exactly five letters.
+// Wordle Race answers, Christmas words first. Each one must be exactly five letters, and a word most people know.
 export const WORDLE_WORDS = `
 santa elves jolly merry carol gifts bells holly angel candy cocoa scarf frost trees party feast cheer gravy treat boots
 glove skate polar chill flake paper roast punch drink peace light night spice clove sugar cream pecan bread dance music
 socks fudge berry cider vixen comet cupid green icing sleds kings visit share igloo stars snowy snack mince toast shiny
 sleet train robin belly laugh maple apple cards happy uncle aunts sauce tipsy booze
+
+about above acorn actor acute adapt admit adopt adore adult after again agent agile agony agree ahead aisle alarm album
+alert algae alien align alike alive alley allow alone along aloud alter amaze amber among amuse anger angle angry anime
+ankle annoy apart apply apron arena argue arise aroma arose arrow aside atlas attic audio avoid await awake award aware
+awful awoke bacon badge badly bagel baggy baker banjo basic basil basin basis batch bathe baton beach beard beast began
+begin begun beige being below bench biker bingo birth bison black blade blame bland blank blast blaze bleed bleep blend
+bless blind blink bliss block blood bloom blown bluff blunt blurt blush board boast bongo bonus boost booth bossy bound
+boxer brace braid brain brake brand brass brave bravo brawl breed bribe brick bride brief bring broad broke broom broth
+brown brush buddy budge buggy build built bulky bully bumpy bunch bunny burnt burst bushy buyer cabin cable cacti camel
+canal canoe cargo carry carve catch cause cello chain chair chalk champ chant charm chart chase cheap cheat check cheek
+chess chest chewy chick chief child chime chimp chirp choir chomp chord chore chose chunk civil claim clamp clang clank
+clash class clean clear clerk click cliff climb cling clink cloak clock clone close cloth cloud clown cluck clump clung
+clunk coach coast cobra combo comfy comic comma coral corgi corny couch cough could count court cover crack craft cramp
+crane crank crash crate crave crawl craze crazy creak creek creep crepe crept crime crisp croak crook cross crowd crown
+cruel crumb crush crust cubic curly curry curse curve cuter cycle daily dairy daisy dealt decay decoy delay denim dense
+depth diary digit diner dirty disco ditch diver dizzy dodge doing donor doubt dough dozen draft drain drama drank drawn
+dread dream dress drift drill drive drone drool droop drove dryer dusty eager eagle early earth easel eaten eater eerie
+eight eject elbow elder elect email empty enemy enjoy enter entry equal equip erase erode error erupt essay event every
+exact excel exist expel extra fable faint fairy faith false fancy fault fence ferry fetch fever fewer field fiery fifth
+fifty fight final finer first fishy fizzy flaky flame flare flash flask flesh flick float flock flood floor floss flour
+flown fluff fluid flung flush flute flyer foamy focus foggy force forth forty forum found frame fraud fresh front froth
+frown froze fruit fryer fully fungi funky funny furry fussy fuzzy gamer gecko geese genie genre ghost ghoul giant given
+giver glare glass glaze gleam glide globe gloom glory gloss gnome going gooey goofy goose gorge grace grade grain grand
+grant grape graph grasp grass grate grave graze great greed greet grill grime grind groan groom gross group growl grown
+grunt guard guess guest guide guilt gummy habit hairy halve handy harsh haste hasty hatch haunt heard heart heave heavy
+hedge hello hilly hinge hippo hoard hobby honey horse hotel hound house hover human humid hunch hurry husky hyena hyper
+ideal image inbox index inner input irony issue itchy ivory jazzy jelly jerky jewel joint joker judge juice juicy jumbo
+jumpy karma kayak kiosk kitty knead kneel knelt knife knock known koala label ladle large larva laser lasso latch later
+latte layer leafy leaky learn leash least leave ledge leech legal lemon lemur level lever limbo limit liver llama lobby
+local lodge logic login loose lousy lower loyal lucky lumpy lunar lunch lying lyric madly magic magma major maker mango
+march marry marsh match maybe mayor meant meaty medal media medic melon mercy merge messy metal might milky mimic miner
+minor minty minus misty mixer model moist molar money month moody moose moral mossy motel motor motto mound mount mouse
+mouth movie mower muddy munch mural mushy nanny nasty neigh nerve never newer newly nicer niece ninja ninth noble noise
+noisy north notch novel nudge nurse nutty nylon oasis occur ocean oddly offer often older olive onion opera orbit order
+organ other otter ought ounce outdo outer owner ozone paint paler panda panel panic parka pasta paste patch patio patty
+pause peach pearl pedal penny perch pesky pesto petal phase phone photo piano picky piece pilot pinch pitch pixel pixie
+pizza place plaid plain plane plank plant plate plaza plead pluck plush point poker polka poppy porch pouch pound power
+prank press price pride prime print prism prize proof proud prove prowl prune puffy pulse pupil puppy purse quack quake
+queen quest queue quick quiet quill quilt quite quote racer radar radio rainy raise rally ramen ranch range rapid ratio
+raven razor reach react ready realm rebel refer reign relax relay remix renew repay reply reset retro retry reuse rhino
+rider ridge right rigid rinse ripen risen risky rival river robot rocky rodeo roomy rough round route royal rugby ruler
+runny rural rusty sadly safer saint salad salon salsa salty sandy sassy sauna scale scaly scare scary scene scent scold
+scoop scoot scope score scout scowl scrap scrub scuba seize sense serve setup seven sewer shack shade shady shake shaky
+shall shame shape shark sharp shave sheep sheet shelf shell shift shine shirt shock shone shook shoot shore short shout
+shove shown shred shrub shrug sight silky silly since siren sixth sixty skier skill skirt skull slack slang slash sleep
+slept slice slick slide slime slimy slope sloth slurp slush small smart smash smear smell smile smirk smoke smoky snail
+snake sneak sniff snoop snore snort snout soapy soggy solar solid solve sorry sound south space spare spark speak spear
+speck speed spell spend spent spicy spike spiky spill spine spite splat split spoil spoke spoon sport spout spray squad
+squat squid stack staff stage stain stair stake stale stalk stall stamp stand stare start state steak steal steam steel
+steep steer stick stiff still sting stink stock stole stomp stone stood stool store stork storm story stove strap straw
+stray stuck study stuff stump stung stunk stunt style sunny super sushi swamp swarm swear sweat sweep sweet swell swept
+swift swing swipe swirl swish swoop sword swore swung syrup table taken tally tango taste tasty taunt teach tease teddy
+teeth tempo tempt tense tenth thank theft their theme there these thick thief thigh thing think third thorn those three
+threw throw thumb thump tiara tidal tiger tight timer timid tired title today token tooth topic torch torso total touch
+tough towel tower toxic trace track trade trail trait trash trend trial tribe trick troll troop trout truce truck truly
+trunk trust truth tulip tummy tutor tweet twice twirl twist tying ultra under undid union unite unity untie until unzip
+upper upset urban usage using usual vague valid value valve vault vegan venom venue verse video viper viral vital vivid
+vocal voice voter vowel wacky wafer wagon waist waste watch water weave wedge weigh weird whale wheat wheel where which
+while whine whirl whisk white whole whose widen wider width windy wiper wiser witch woken woman women world worry worse
+worst worth would wound wreck wrist write wrong wrote yacht yeast yodel young youth yucky yummy zebra
 `.trim().split(/\s+/);
 
 // Reverse Charades: things a whole group can act out together without talking.
