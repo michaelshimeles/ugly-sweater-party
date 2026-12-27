@@ -217,7 +217,7 @@ function Peek({ secret, category }) {
   const show = (e) => { e.preventDefault(); setOpen(true); };
   const hide = () => setOpen(false);
   return html`<button class=${`peek ${open ? 'open' : ''}`} onPointerDown=${show} onPointerUp=${hide} onPointerLeave=${hide} onPointerCancel=${hide} onContextMenu=${(e) => e.preventDefault()}
-    onKeyDown=${(e) => { if (e.key === ' ' || e.key === 'Enter') show(e); }} onKeyUp=${hide}>
+    onKeyDown=${(e) => { if (e.key === ' ' || e.key === 'Enter') show(e); }} onKeyUp=${hide} onBlur=${hide}>
     <small>${category}</small>
     ${open ? html`<strong>${secret.impostor ? 'You are the impostor' : secret.word}</strong><small>${secret.impostor ? 'Bluff. You only know the category.' : 'Everyone but the impostor has this word.'}</small>`
       : html`<strong>Hold to peek</strong><small>Keep your screen to yourself</small>`}

@@ -116,6 +116,17 @@ for (let round = 1; round <= 3; round++) {
     if (page === second.page && round === 1) await shot(page, '18-phone-peek');
     await page.locator('.peek').dispatchEvent('pointerup');
     assert.equal(await page.locator('.peek strong').innerText(), 'Hold to peek');
+    if (page === captain.page && round === 1) {
+      for (const key of ['Space', 'Enter']) {
+        await page.locator('.peek').focus();
+        await page.keyboard.down(key);
+        assert.equal(await page.locator('.peek strong').innerText(), text);
+        await page.keyboard.press('Tab');
+        await page.keyboard.up(key);
+        assert.equal(await page.locator('button:focus').innerText(), 'Got it');
+        assert.equal(await page.locator('.peek strong').innerText(), 'Hold to peek');
+      }
+    }
     return text;
   });
   const impostors = secrets.filter((s) => /impostor/i.test(s));
